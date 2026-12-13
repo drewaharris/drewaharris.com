@@ -18,7 +18,7 @@
     // preload neighbours
     [cur + 1, cur - 1].forEach(function (j) { new Image().src = links[(j + links.length) % links.length].getAttribute('href'); });
   }
-  function open(i) { show(i); if (!dlg.open) dlg.showModal(); }
+  function open(i) { show(i); if (!dlg.open) { dlg.showModal(); document.documentElement.classList.add('lb-open'); } }
   function close() { dlg.close(); }
 
   links.forEach(function (a, i) {
@@ -29,6 +29,7 @@
   dlg.querySelector('.lb-close').addEventListener('click', close);
   dlg.addEventListener('click', function (e) { if (e.target === dlg) close(); });
   dlg.addEventListener('close', function () {
+    document.documentElement.classList.remove('lb-open');
     var a = links[cur];
     history.replaceState(null, '', location.pathname + (a ? '#' + a.dataset.album : ''));
   });
@@ -37,12 +38,16 @@
     if (e.key === 'ArrowRight') show(cur + 1);
     if (e.key === 'ArrowLeft') show(cur - 1);
   });
-  var x0 = null;
-  dlg.addEventListener('touchstart', function (e) { x0 = e.touches[0].clientX; }, { passive: true });
+  var x0 = null, y0 = null;
+  dlg.addEventListener('touchstart', function (e) {
+    if (e.touches.length > 1) { x0 = null; return; } // leave pinch-zoom alone
+    x0 = e.touches[0].clientX; y0 = e.touches[0].clientY;
+  }, { passive: true });
   dlg.addEventListener('touchend', function (e) {
     if (x0 === null) return;
-    var dx = e.changedTouches[0].clientX - x0; x0 = null;
-    if (Math.abs(dx) > 40) show(cur + (dx < 0 ? 1 : -1));
+    var dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0; x0 = null;
+    if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) show(cur + (dx < 0 ? 1 : -1));
+    else if (dy > 90 && Math.abs(dy) > Math.abs(dx) * 1.5) close(); // swipe down to close
   });
 
   // open a shared link like photos/#album/3
