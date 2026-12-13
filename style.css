@@ -55,3 +55,10 @@ footer .small{font-size:.9rem;color:var(--muted);text-align:center}
 .lb-close{top:8px;right:8px}
 .lb-prev{left:4px;top:50%;transform:translateY(-50%)}
 .lb-next{right:4px;top:50%;transform:translateY(-50%)}
+.crumb{text-align:center;color:var(--muted);margin:-.5rem 0 2rem}
+.collections{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:24px;margin:1rem 0 3rem}
+.collection{display:block;text-decoration:none;color:inherit}
+.collection img{display:block;width:100%;height:auto;aspect-ratio:3/2;object-fit:cover;background:var(--panel);transition:opacity .2s}
+.collection:hover img{opacity:.85}
+.collection h2{margin:.75rem 0 .25rem;font-size:1.5rem}
+.collection p{margin:0;color:var(--muted);font-size:.95rem}
