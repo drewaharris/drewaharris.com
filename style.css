@@ -73,16 +73,25 @@ footer .small{font-size:.9rem;color:var(--muted);text-align:center}
 .lede{font-family:var(--serif);font-weight:300;font-size:1.35rem;line-height:1.5;max-width:680px;margin:0 auto 2.5rem}
 .muted{color:var(--muted)}
 .lead{margin:0 0 3.5rem}.lead img{display:block;width:100%;height:auto;max-height:78vh;object-fit:cover}
-.intro-grid{display:grid;grid-template-columns:1fr 340px;gap:56px;align-items:center;max-width:960px;margin:0 auto 4.5rem}
+.intro-grid{display:grid;grid-template-columns:1fr 440px;gap:48px;align-items:center;max-width:960px;margin:0 auto 4.5rem}
 .intro-grid .lede{margin:0 0 1rem}
-.route{width:100%;height:auto;font-family:var(--sans);font-size:15px}
-.route .grid line{stroke:var(--line);stroke-width:.6;opacity:.22}
-.route .trail{fill:none;stroke:var(--fg);stroke-width:1.25;stroke-dasharray:4 5;opacity:.65}
-.route circle{fill:var(--bg);stroke:var(--fg);stroke-width:1.5;transition:fill .2s}
+.routefig{margin:0}.routefig figcaption{text-align:right;margin-top:6px;font-size:12px}.routefig figcaption a{color:var(--muted)}
+.route{display:block;width:100%;height:auto;font-family:var(--sans);font-size:14px;--water:#6f93ad}
+@media (prefers-color-scheme:dark){.route{--water:#5d86a3}}
+.route .land{fill:var(--panel);stroke:var(--line);stroke-width:.6;stroke-linejoin:round;opacity:.95}
+.route .river{fill:none;stroke:var(--water);stroke-width:1;stroke-linecap:round;stroke-linejoin:round;opacity:.85}
+.route .lake{fill:var(--water);opacity:.5}
+.route .frame{fill:none;stroke:var(--line);stroke-width:.6;opacity:.5}
+.route .country{fill:var(--muted);font-size:9.5px;letter-spacing:.16em;text-transform:uppercase;opacity:.8}
+.route .rlabel{fill:var(--water);font-family:var(--serif);font-style:italic;font-size:11px}
+.route .sea{fill:var(--water);font-family:var(--serif);font-style:italic;font-size:12px;letter-spacing:.06em;opacity:.8}
+.route .trail{fill:none;stroke:var(--fg);stroke-width:1.4;stroke-dasharray:4 4}
+.route circle{fill:var(--bg);stroke:var(--fg);stroke-width:1.6;transition:fill .2s}
 .route a:hover circle,.route .here circle{fill:var(--fg)}
-.route text{fill:var(--fg)}.route .n{fill:var(--muted);font-size:12px}
+.route a text{fill:var(--fg);paint-order:stroke;stroke:var(--panel);stroke-width:3px;stroke-linejoin:round}
+.route .n{fill:var(--muted);font-size:11px}
 .route .here text{font-weight:700}
-.route .compass path{fill:none;stroke:var(--muted)}.route .compass text{fill:var(--muted);font-size:11px}
+.route .compass path{fill:none;stroke:var(--muted)}.route .compass text{fill:var(--muted);font-size:10px}
 .stops{display:flex;flex-direction:column;gap:64px;margin-bottom:4rem}
 .stop{display:grid;grid-template-columns:3fr 2fr;gap:44px;align-items:center;text-decoration:none;color:inherit}
 .stop.flip{grid-template-columns:2fr 3fr}.stop.flip img{order:2}
@@ -105,5 +114,5 @@ footer .small{font-size:.9rem;color:var(--muted);text-align:center}
 .pager a{display:flex;flex-direction:column;gap:2px;text-decoration:none}
 .pager .up{align-items:center;text-align:center}.pager .next{align-items:flex-end;text-align:right}
 .pager .eyebrow{font-family:var(--sans)}
-@media (max-width:780px){.intro-grid{grid-template-columns:1fr;gap:24px}.route{max-width:320px;margin:0 auto}.stop,.stop.flip{grid-template-columns:1fr;gap:16px}.stop.flip img{order:0}.pager{font-size:1.1rem}.lede{font-size:1.2rem}}
+@media (max-width:780px){.intro-grid{grid-template-columns:1fr;gap:24px}.routefig{max-width:440px;margin:0 auto}.stop,.stop.flip{grid-template-columns:1fr;gap:16px}.stop.flip img{order:0}.pager{font-size:1.1rem}.lede{font-size:1.2rem}}
 @media (max-width:600px){.gallery .jrow figure{flex-basis:calc(var(--r) * 105px)}.jrow{gap:6px}}
