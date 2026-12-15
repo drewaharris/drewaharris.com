@@ -1,6 +1,8 @@
 // Photo viewer: click a photo to enlarge; arrows, swipe or keys to move; Esc to close.
+// Past the last photo of a location the arrows (and the slideshow) carry on into the next
+// location of the trip, and back from the first photo into the previous one.
 // Slideshow: the play button (or Space) advances by itself; it never starts on page load.
-// On a gallery's headline page, "Play all" runs through every location page in trip order.
+// "Play all" on a gallery's page, or on /photos/, plays every location in order.
 (function () {
   var dlg = document.getElementById('lightbox');
   if (!dlg) { // headline pages have no viewer in their HTML; make the same one
@@ -15,6 +17,7 @@
   if (!dlg.showModal) return; // very old browsers just open the image link
   var img = dlg.querySelector('img'), cap = dlg.querySelector('figcaption');
   var reduce = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
+  var canFetch = !!(window.fetch && window.DOMParser && window.Promise);
 
   // slideshow controls, added here so every page gets them
   var bar = document.createElement('div');
@@ -26,31 +29,122 @@
   var playBtn = bar.querySelector('.lb-play'), speedBtn = bar.querySelector('.lb-speed'), count = bar.querySelector('.lb-count');
   var progFill = prog.firstChild;
 
-  // the photos on this page
+  // ---- photos: one list per location page, read from this page or fetched from the others ----
+  var pageUrl = location.href.split('#')[0];
+  function itemsOf(doc, url) {
+    var h = doc.querySelector('h1'), place = h ? h.textContent.trim() : '';
+    return Array.prototype.map.call(doc.querySelectorAll('.gallery a'), function (a) {
+      return { href: new URL(a.getAttribute('href'), url).href, w: a.dataset.w, h: a.dataset.h,
+               alt: a.querySelector('img').alt, caption: a.dataset.caption || '',
+               album: a.dataset.album, i: +a.dataset.i, page: url, place: place };
+    });
+  }
   var links = Array.prototype.slice.call(document.querySelectorAll('.gallery a'));
-  var pageItems = links.map(function (a) {
-    return { href: a.getAttribute('href'), w: a.dataset.w, h: a.dataset.h, alt: a.querySelector('img').alt,
-             caption: a.dataset.caption || '', album: a.dataset.album, i: +a.dataset.i };
-  });
-  var items = pageItems, total = 0, cur = -1, allMode = false;
+  var segs = {}; // location page url -> its photos (or a promise of them)
+  if (links.length) segs[pageUrl] = itemsOf(document, pageUrl);
 
-  function show(i, keepTimer) {
-    if (!items.length) return;
-    cur = (i + items.length) % items.length;
-    var it = items[cur];
+  function getDoc(url) {
+    return fetch(url).then(function (r) { if (!r.ok) throw r.status; return r.text(); })
+      .then(function (t) { return new DOMParser().parseFromString(t, 'text/html'); });
+  }
+  function loadSeg(url) {
+    if (!segs[url]) {
+      if (!canFetch) return Promise.resolve([]);
+      segs[url] = getDoc(url).then(function (d) { return (segs[url] = itemsOf(d, url)); },
+                                   function () { return (segs[url] = []); });
+    }
+    return Promise.resolve(segs[url]);
+  }
+  // the location pages under a page, in order: a gallery's stops, or every gallery's stops on /photos/
+  function stopsIn(doc, url) {
+    var stops = doc.querySelectorAll('.stops a.stop'), out = [];
+    if (stops.length) {
+      Array.prototype.forEach.call(stops, function (a) {
+        var u = new URL(a.getAttribute('href'), url).href.split('#')[0];
+        if (out.indexOf(u) < 0) out.push(u);
+      });
+      return Promise.resolve(out);
+    }
+    var cols = Array.prototype.map.call(doc.querySelectorAll('.collections a.collection'), function (a) {
+      return new URL(a.getAttribute('href'), url).href;
+    });
+    return cols.reduce(function (pr, u) {
+      return pr.then(function (acc) {
+        return getDoc(u).then(function (d) { return stopsIn(d, u); }, function () { return []; })
+          .then(function (list) { return acc.concat(list); });
+      });
+    }, Promise.resolve([]));
+  }
+
+  // seq = the location pages being browsed, in order; p, k = which page and which photo on it
+  var seq = [pageUrl], seqReady = Promise.resolve(), p = 0, k = -1, allMode = false, tripSeq = null;
+  function useTrip() { // on a location page: this gallery's locations, read from its "All stops" page
+    allMode = false;
+    if (tripSeq) { seq = tripSeq; p = seq.indexOf(pageUrl); seqReady = Promise.resolve(); return; }
+    seq = [pageUrl]; p = 0;
+    var up = document.querySelector('.pager .up');
+    if (!up || !canFetch) { seqReady = Promise.resolve(); return; }
+    var hub = new URL(up.getAttribute('href'), pageUrl).href;
+    seqReady = getDoc(hub).then(function (d) { return stopsIn(d, hub); }).then(function (list) {
+      if (list.indexOf(pageUrl) < 0) return;
+      tripSeq = list;
+      if (!allMode) { seq = list; p = list.indexOf(pageUrl); }
+    }, function () {});
+  }
+  function cur() { var s = segs[seq[p]]; return s && s.length && k >= 0 ? s[k] : null; }
+
+  // where a step of d (+1 or -1) from here lands, crossing into the next or previous location
+  function target(d) {
+    return seqReady.then(function () { return loadSeg(seq[p]); }).then(function (s) {
+      if (k + d >= 0 && k + d < s.length) return { p: p, k: k + d };
+      var tries = 0;
+      function look(np) {
+        return loadSeg(seq[np]).then(function (ns) {
+          if (ns.length) return { p: np, k: d > 0 ? 0 : ns.length - 1 };
+          if (++tries >= seq.length) return null;
+          return look((np + d + seq.length) % seq.length);
+        });
+      }
+      return look((p + d + seq.length) % seq.length);
+    });
+  }
+
+  function render(t) {
+    p = t.p; k = t.k;
+    var it = cur(); if (!it) return;
+    var s = segs[seq[p]];
     img.src = it.href;
     img.width = it.w; img.height = it.h;
     img.alt = it.alt;
-    var c = it.place ? it.place + (it.caption ? ' · ' + it.caption : '') : it.caption;
+    var c = it.page !== pageUrl ? it.place + (it.caption ? ' · ' + it.caption : '') : it.caption;
     cap.textContent = c; cap.hidden = !c;
-    count.textContent = (cur + 1) + ' / ' + Math.max(total, items.length);
-    if (it.album) history.replaceState(null, '', '#' + it.album + '/' + (it.i + 1));
-    // preload neighbours
-    [cur + 1, cur - 1].forEach(function (j) { new Image().src = items[(j + items.length) % items.length].href; });
-    if (playing && !keepTimer) schedule();
+    count.textContent = (k + 1) + ' / ' + s.length;
+    if (allMode && allTotal) { // in "Play all", count across the whole set while the earlier locations are known
+      var off = 0, known = true;
+      for (var q = 0; q < p; q++) { if (Array.isArray(segs[seq[q]])) off += segs[seq[q]].length; else known = false; }
+      if (known) count.textContent = (off + k + 1) + ' / ' + allTotal;
+    }
+    if (!allMode) {
+      if (it.page === pageUrl && it.album) history.replaceState(null, '', '#' + it.album + '/' + (it.i + 1));
+      else history.replaceState(null, '', location.pathname + location.search);
+    }
+    // preload neighbours, and the next or previous location's list when its first photo is near
+    [k + 1, k - 1].forEach(function (j) { if (s[j]) new Image().src = s[j].href; });
+    if (k >= s.length - 2 || k <= 1) seqReady.then(function () {
+      if (seq.length > 1) {
+        loadSeg(seq[(p + 1) % seq.length]).then(function (ns) { if (ns[0]) new Image().src = ns[0].href; });
+        loadSeg(seq[(p - 1 + seq.length) % seq.length]);
+      }
+    });
+    if (playing) schedule();
   }
-  function open(i) {
-    show(i);
+  var stepToken = 0;
+  function step(d) {
+    var tok = ++stepToken, s = segs[seq[p]];
+    if (Array.isArray(s) && k + d >= 0 && k + d < s.length) { render({ p: p, k: k + d }); return Promise.resolve(); }
+    return target(d).then(function (t) { if (t && tok === stepToken) render(t); });
+  }
+  function open() {
     if (!dlg.open) { dlg.showModal(); document.documentElement.classList.add('lb-open'); }
     wake();
   }
@@ -58,7 +152,7 @@
 
   // ---- slideshow ----
   var SPEEDS = [3, 5, 8], speed = 5, playing = false, timer = null, idleTimer = null;
-  try { var s = +localStorage.getItem('lb-speed'); if (SPEEDS.indexOf(s) >= 0) speed = s; } catch (e) {}
+  try { var sv = +localStorage.getItem('lb-speed'); if (SPEEDS.indexOf(sv) >= 0) speed = sv; } catch (e) {}
   function setSpeedLabel() {
     speedBtn.textContent = speed + 's';
     speedBtn.setAttribute('aria-label', 'Slideshow speed: ' + speed + ' seconds per photo. Change speed');
@@ -71,13 +165,14 @@
       if (im.complete) res();
     });
   }
+  function here() { return seq[p] + '|' + k; }
   function schedule() {
     clearTimeout(timer);
     progFill.style.transition = 'none'; progFill.style.transform = 'scaleX(0)';
-    if (!playing) return;
-    var started = cur;
-    loaded(items[cur].href).then(function () {
-      if (!playing || cur !== started) return;
+    if (!playing || !cur()) return;
+    var at = here();
+    loaded(cur().href).then(function () {
+      if (!playing || here() !== at) return;
       if (!reduce.matches) {
         void progFill.offsetWidth; // restart the bar
         progFill.style.transition = 'transform ' + speed + 's linear'; progFill.style.transform = 'scaleX(1)';
@@ -87,16 +182,18 @@
   }
   function advance() {
     if (!playing) return;
-    var next = (cur + 1) % items.length, started = cur;
-    loaded(items[next].href).then(function () {
-      if (!playing || cur !== started) return;
-      if (reduce.matches) { show(next); return; }
-      img.classList.add('lb-fade');
-      setTimeout(function () {
-        if (!playing || cur !== started) { img.classList.remove('lb-fade'); return; }
-        show(next);
-        img.classList.remove('lb-fade');
-      }, 350);
+    var at = here(), tok = ++stepToken;
+    target(1).then(function (t) {
+      if (!t) return;
+      return loaded(segs[seq[t.p]][t.k].href).then(function () {
+        if (!playing || tok !== stepToken || here() !== at) return;
+        if (reduce.matches) { render(t); return; }
+        img.classList.add('lb-fade');
+        setTimeout(function () {
+          if (playing && tok === stepToken) render(t);
+          img.classList.remove('lb-fade');
+        }, 350);
+      });
     });
   }
   function setPlaying(on) {
@@ -138,11 +235,15 @@
   });
 
   // ---- buttons and gestures ----
+  function openHere(i) { // a photo on this page
+    useTrip();
+    ++stepToken; render({ p: p, k: i }); open();
+  }
   links.forEach(function (a, i) {
-    a.addEventListener('click', function (e) { e.preventDefault(); usePage(); open(i); });
+    a.addEventListener('click', function (e) { e.preventDefault(); openHere(i); });
   });
-  dlg.querySelector('.lb-prev').addEventListener('click', function () { show(cur - 1); });
-  dlg.querySelector('.lb-next').addEventListener('click', function () { show(cur + 1); });
+  dlg.querySelector('.lb-prev').addEventListener('click', function () { step(-1); });
+  dlg.querySelector('.lb-next').addEventListener('click', function () { step(1); });
   dlg.querySelector('.lb-close').addEventListener('click', close);
   dlg.addEventListener('click', function (e) {
     poke();
@@ -151,14 +252,17 @@
   });
   dlg.addEventListener('close', function () {
     setPlaying(false);
+    ++stepToken;
     document.documentElement.classList.remove('lb-open');
-    var it = items[cur];
-    if (it && it.album) history.replaceState(null, '', location.pathname + '#' + it.album);
+    var it = cur();
+    if (allMode || !it) return;
+    if (it.page !== pageUrl) { location.href = it.page + '#' + it.album; return; } // land on the location being viewed
+    if (it.album) history.replaceState(null, '', location.pathname + location.search + '#' + it.album);
   });
   document.addEventListener('keydown', function (e) {
     if (!dlg.open) return;
-    if (e.key === 'ArrowRight') show(cur + 1);
-    if (e.key === 'ArrowLeft') show(cur - 1);
+    if (e.key === 'ArrowRight') step(1);
+    if (e.key === 'ArrowLeft') step(-1);
     if ((e.key === ' ' || e.key === 'k') && !(e.target && e.target.tagName === 'BUTTON' && e.key === ' ')) {
       e.preventDefault(); setPlaying(!playing);
     }
@@ -172,63 +276,48 @@
   dlg.addEventListener('touchend', function (e) {
     if (x0 === null) return;
     var dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0; x0 = null;
-    if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) show(cur + (dx < 0 ? 1 : -1));
+    if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) step(dx < 0 ? 1 : -1);
     else if (dy > 90 && Math.abs(dy) > Math.abs(dx) * 1.5) close(); // swipe down to close
   });
 
-  function usePage() { if (allMode) { items = pageItems; total = 0; allMode = false; } }
-
   // "Play slideshow" on a location page
   Array.prototype.forEach.call(document.querySelectorAll('.play-show'), function (b) {
-    if (!pageItems.length) return;
+    if (!links.length) return;
     b.hidden = false;
-    b.addEventListener('click', function () { usePage(); open(0); setPlaying(true); });
+    b.addEventListener('click', function () { openHere(0); setPlaying(true); });
   });
 
-  // "Play all" on a headline page: read each location page in trip order and play its photos
-  var stopPages = [];
-  Array.prototype.forEach.call(document.querySelectorAll('.stops a.stop'), function (a) {
-    if (stopPages.indexOf(a.href) < 0) stopPages.push(a.href);
-  });
-  var allItems = null;
-  function loadStop(url) {
-    return fetch(url).then(function (r) { if (!r.ok) throw r.status; return r.text(); }).then(function (t) {
-      var doc = new DOMParser().parseFromString(t, 'text/html');
-      var h = doc.querySelector('h1'), place = h ? h.textContent.trim() : '';
-      return Array.prototype.map.call(doc.querySelectorAll('.gallery a'), function (a) {
-        return { href: new URL(a.getAttribute('href'), url).href, w: a.dataset.w, h: a.dataset.h,
-                 alt: a.querySelector('img').alt, caption: a.dataset.caption || '', place: place };
-      });
-    });
-  }
+  // "Play all" on a gallery's page or on /photos/: every location page under it, in order
+  var allSeq = null, allTotal = 0;
   Array.prototype.forEach.call(document.querySelectorAll('.play-all'), function (b) {
-    if (!stopPages.length || !window.fetch || !window.DOMParser) return;
+    if (!canFetch || !document.querySelector('.stops a.stop, .collections a.collection')) return;
     b.hidden = false;
     b.addEventListener('click', function () {
-      if (allItems && !allItems.length) return;
-      if (allItems) { items = allItems; total = +b.dataset.total || 0; allMode = true; open(0); setPlaying(true); return; }
-      allItems = []; items = allItems; allMode = true; total = +b.dataset.total || 0;
+      if (b.getAttribute('aria-busy')) return;
       b.setAttribute('aria-busy', 'true');
-      var started = false;
-      // load the first stop, start playing, then keep loading the rest in order
-      stopPages.reduce(function (p, url) {
-        return p.then(function () { return loadStop(url); }).then(function (list) {
-          Array.prototype.push.apply(allItems, list);
-          if (!started && allItems.length) { started = true; b.removeAttribute('aria-busy'); open(0); setPlaying(true); }
-        }, function () {});
-      }, Promise.resolve()).then(function () {
-        b.removeAttribute('aria-busy');
-        if (!allItems.length) allItems = null;
-      });
+      var done = function () { b.removeAttribute('aria-busy'); };
+      (allSeq ? Promise.resolve(allSeq) : stopsIn(document, pageUrl)).then(function (list) {
+        allSeq = list;
+        if (!list.length) return;
+        allMode = true; seq = list; seqReady = Promise.resolve(); allTotal = +b.dataset.total || 0;
+        p = 0; k = -1; // just before the first photo, so one step forward lands on it
+        var tok = ++stepToken;
+        return target(1).then(function (t) {
+          if (!t || tok !== stepToken) return;
+          render(t); open(); setPlaying(true);
+        });
+      }).then(done, done);
     });
   });
 
-  // open a shared link like photos/#album/3
+  // open a shared link like photos/africa/moremi/#moremi/3
   function fromHash() {
     var m = location.hash.match(/^#([\w-]+)\/(\d+)$/);
     if (!m) return;
-    var target = links.filter(function (a) { return a.dataset.album === m[1] && +a.dataset.i === m[2] - 1; })[0];
-    if (target && (allMode || links.indexOf(target) !== cur)) { usePage(); open(links.indexOf(target)); }
+    var i = -1;
+    links.forEach(function (a, j) { if (a.dataset.album === m[1] && +a.dataset.i === m[2] - 1) i = j; });
+    var it = cur();
+    if (i >= 0 && !(dlg.open && it && it.page === pageUrl && k === i)) openHere(i);
   }
   window.addEventListener('hashchange', fromHash);
   fromHash();
