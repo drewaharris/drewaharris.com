@@ -1,6 +1,7 @@
 // Photo viewer: click a photo to enlarge; arrows, swipe or keys to move; Esc to close.
 // Past the last photo of a location the arrows (and the slideshow) carry on into the next
 // location of the trip, and back from the first photo into the previous one.
+// The (i) button shows the camera file name and capture time; it is off until pressed.
 // Slideshow: the play button (or Space) advances by itself; it never starts on page load.
 // "Play all" on a gallery's page, or on /photos/, plays every location in order.
 (function () {
@@ -26,6 +27,35 @@
     '<button class="lb-speed" type="button"></button><span class="lb-count" aria-live="off"></span>';
   var prog = document.createElement('div'); prog.className = 'lb-progress'; prog.innerHTML = '<span></span>';
   dlg.appendChild(bar); dlg.appendChild(prog);
+  // the "i" button: shows the camera file name and when the photo was taken
+  var infoBtn = document.createElement('button');
+  infoBtn.className = 'lb-info'; infoBtn.type = 'button';
+  infoBtn.setAttribute('aria-label', 'Show photo details'); infoBtn.setAttribute('aria-pressed', 'false');
+  infoBtn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.25" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M12 10.75v6" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/><circle cx="12" cy="7.6" r="1.15" fill="currentColor"/></svg>';
+  dlg.appendChild(infoBtn);
+  var meta = document.createElement('p'); meta.className = 'lb-meta'; meta.hidden = true;
+  cap.parentNode.appendChild(meta);
+  var infoOn = false;
+  var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  var DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  function when(shot) { // "2026-01-25T17:15:24" -> "Sunday, 25 January 2026, 5:15 pm" (camera's local time)
+    var m = /^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d)/.exec(shot || '');
+    if (!m) return '';
+    var d = new Date(Date.UTC(+m[1], m[2] - 1, +m[3])), h = +m[4];
+    return DAYS[d.getUTCDay()] + ', ' + (+m[3]) + ' ' + MONTHS[m[2] - 1] + ' ' + m[1] + ', ' +
+      ((h + 11) % 12 + 1) + ':' + m[5] + (h < 12 ? ' am' : ' pm');
+  }
+  function showMeta(it) {
+    var t = it ? [it.name, when(it.shot)].filter(Boolean).join(' · ') : '';
+    meta.textContent = t;
+    meta.hidden = !(infoOn && t);
+  }
+  infoBtn.addEventListener('click', function () {
+    infoOn = !infoOn;
+    infoBtn.setAttribute('aria-pressed', infoOn ? 'true' : 'false');
+    infoBtn.setAttribute('aria-label', infoOn ? 'Hide photo details' : 'Show photo details');
+    showMeta(cur());
+  });
   var playBtn = bar.querySelector('.lb-play'), speedBtn = bar.querySelector('.lb-speed'), count = bar.querySelector('.lb-count');
   var progFill = prog.firstChild;
 
@@ -36,7 +66,8 @@
     return Array.prototype.map.call(doc.querySelectorAll('.gallery a'), function (a) {
       return { href: new URL(a.getAttribute('href'), url).href, w: a.dataset.w, h: a.dataset.h,
                alt: a.querySelector('img').alt, caption: a.dataset.caption || '',
-               album: a.dataset.album, i: +a.dataset.i, page: url, place: place };
+               album: a.dataset.album, i: +a.dataset.i, page: url, place: place,
+               name: a.dataset.name || '', shot: a.dataset.shot || '' };
     });
   }
   var links = Array.prototype.slice.call(document.querySelectorAll('.gallery a'));
@@ -118,6 +149,7 @@
     img.alt = it.alt;
     var c = it.page !== pageUrl ? it.place + (it.caption ? ' · ' + it.caption : '') : it.caption;
     cap.textContent = c; cap.hidden = !c;
+    showMeta(it);
     count.textContent = (k + 1) + ' / ' + s.length;
     if (allMode && allTotal) { // in "Play all", count across the whole set while the earlier locations are known
       var off = 0, known = true;
@@ -263,6 +295,7 @@
     if (!dlg.open) return;
     if (e.key === 'ArrowRight') step(1);
     if (e.key === 'ArrowLeft') step(-1);
+    if (e.key === 'i') infoBtn.click();
     if ((e.key === ' ' || e.key === 'k') && !(e.target && e.target.tagName === 'BUTTON' && e.key === ' ')) {
       e.preventDefault(); setPlaying(!playing);
     }
