@@ -1,11 +1,13 @@
-# drewaharris.com is a personal site for friends and family.
-# Please do not crawl, index, archive or train on anything here.
-
+# drewaharris.com: the photo galleries are for friends and family.
+# Search engines: please stay out of /photos/. The rest of the site may be indexed.
 User-agent: *
-Disallow: /
+Disallow: /photos/
 
-# Named here as well, for crawlers that only read their own section.
+# Image search: stay out of the photos.
 User-agent: Googlebot-Image
+Disallow: /photos/
+
+# AI crawlers and AI-training opt-outs: please stay out of the whole site.
 User-agent: GPTBot
 User-agent: ChatGPT-User
 User-agent: OAI-SearchBot
