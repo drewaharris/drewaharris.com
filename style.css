@@ -172,5 +172,5 @@ header .divider{display:none}
 #lightbox .lb-info{top:calc(8px + env(safe-area-inset-top));left:calc(8px + env(safe-area-inset-left));padding:0}
 .lb-info svg{width:22px;height:22px}
 #lightbox .lb-info{color:#999}#lightbox .lb-info[aria-pressed=true]{color:#fff}
-#lightbox .lb-meta{margin:6px 0 0;padding:0 16px;color:#8d8d8d;font-size:.72rem;letter-spacing:.12em;text-transform:uppercase;text-align:center;font-variant-numeric:tabular-nums}
+#lightbox .lb-meta{margin:6px 0 0;padding:0 16px;color:#8d8d8d;font-size:.78rem;letter-spacing:.04em;text-align:center;font-variant-numeric:tabular-nums}
 #lightbox .lb-meta[hidden]{display:none}
