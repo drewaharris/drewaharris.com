@@ -146,7 +146,7 @@ header .divider{display:none}
 #lightbox button{transition:opacity .3s}
 .lb-bar{line-height:1;position:absolute;left:50%;bottom:calc(8px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;align-items:center;gap:2px;color:#aaa;font-size:.85rem;transition:opacity .3s}
 #lightbox .lb-bar button{position:static;min-width:48px;min-height:48px;padding:0 10px;font-size:.9rem;letter-spacing:.06em;font-variant-numeric:tabular-nums}
-.lb-play svg{width:26px;height:26px;fill:currentColor}
+.lb-speed{display:inline-flex;align-items:center;gap:5px}.lb-speed svg{width:20px;height:20px}.lb-play svg{width:26px;height:26px;fill:currentColor}
 .lb-play .i-pause,.lb-playing .lb-play .i-play{display:none}.lb-playing .lb-play .i-pause{display:inline}
 .lb-count{min-width:4.5em;padding-left:4px;font-variant-numeric:tabular-nums}
 .lb-progress{position:absolute;left:0;right:0;top:env(safe-area-inset-top);height:2px;pointer-events:none;opacity:0;transition:opacity .3s}

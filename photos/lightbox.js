@@ -24,7 +24,7 @@
   var bar = document.createElement('div');
   bar.className = 'lb-bar';
   bar.innerHTML = '<button class="lb-play" type="button" aria-label="Play slideshow"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-play" d="M8 5v14l11-7z"/><path class="i-pause" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg></button>' +
-    '<button class="lb-speed" type="button"></button><span class="lb-count" aria-live="off"></span>';
+    '<button class="lb-speed" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13.5" r="7.5" fill="none" stroke="currentColor" stroke-width="1.75"/><path d="M12 13.5V9.5M9.5 3h5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg><span></span></button><span class="lb-count" aria-live="off"></span>';
   var prog = document.createElement('div'); prog.className = 'lb-progress'; prog.innerHTML = '<span></span>';
   dlg.appendChild(bar); dlg.appendChild(prog);
   // the "i" button: shows the camera file name and when the photo was taken
@@ -183,11 +183,12 @@
   function close() { dlg.close(); }
 
   // ---- slideshow ----
-  var SPEEDS = [3, 5, 8], speed = 5, playing = false, timer = null, idleTimer = null;
+  var SPEEDS = [2, 3, 5, 8, 12, 20], speed = 5, playing = false, timer = null, idleTimer = null;
   try { var sv = +localStorage.getItem('lb-speed'); if (SPEEDS.indexOf(sv) >= 0) speed = sv; } catch (e) {}
   function setSpeedLabel() {
-    speedBtn.textContent = speed + 's';
-    speedBtn.setAttribute('aria-label', 'Slideshow speed: ' + speed + ' seconds per photo. Change speed');
+    speedBtn.lastChild.textContent = speed + 's';
+    speedBtn.title = 'Seconds per photo (tap to change)';
+    speedBtn.setAttribute('aria-label', 'Slideshow speed: ' + speed + ' seconds per photo. Tap to change');
   }
   setSpeedLabel();
 
